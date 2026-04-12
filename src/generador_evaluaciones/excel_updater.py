@@ -9,7 +9,7 @@ from typing import Any
 import pandas as pd
 from openpyxl import Workbook
 from openpyxl.cell.cell import Cell
-from openpyxl.formatting.rule import ColorScaleRule
+from openpyxl.formatting.rule import ColorScaleRule, FormulaRule
 from openpyxl.styles import PatternFill
 from openpyxl.formula.translate import Translator
 from openpyxl.worksheet.table import Table, TableStyleInfo
@@ -55,12 +55,21 @@ DATA_SHEET_HEADERS = [
     "P/B",
     "ROE",
     "BETA",
+    "STATUS BETA",
     "CAPM",
     "ANNUALIZED RETURN",
+    "ANNUAL RETURN 1Y",
+    "ANNUAL RETURN 3Y",
+    "ANNUAL RETURN 5Y",
+    "ANNUAL RETURN 10Y",
+    "STATUS HISTORIAL",
     "ANNUALIZED STD DEV",
     "SHARPE RATIO",
     "TREYNOR RATIO",
     "ALPHA",
+    "STATUS ALPHA",
+    "ALTMAN Z-SCORE",
+    "STATUS ALTMAN Z",
     "EBITDA",
     "ENTERPRISE VALUE",
     "NAME",
@@ -111,12 +120,17 @@ NUMBER_COLUMNS_2D = {
     "P/E FORWARD",
     "SHARPE RATIO",
     "TREYNOR RATIO",
+    "ALTMAN Z-SCORE",
 }
 
 PERCENT_COLUMNS_2D = {
     "ROE",
     "CAPM",
     "ANNUALIZED RETURN",
+    "ANNUAL RETURN 1Y",
+    "ANNUAL RETURN 3Y",
+    "ANNUAL RETURN 5Y",
+    "ANNUAL RETURN 10Y",
     "ANNUALIZED STD DEV",
     "ALPHA",
     "DIVIDEND YIELD",
@@ -134,6 +148,10 @@ DATETIME_COLUMNS = {
 }
 
 DIAGONAL_FILL = PatternFill(start_color="D9E1F2", end_color="D9E1F2", fill_type="solid")
+STATUS_GOOD_FILL = PatternFill(start_color="63BE7B", end_color="63BE7B", fill_type="solid")
+STATUS_MEDIUM_FILL = PatternFill(start_color="FFEB84", end_color="FFEB84", fill_type="solid")
+STATUS_LOW_FILL = PatternFill(start_color="F4B183", end_color="F4B183", fill_type="solid")
+STATUS_BAD_FILL = PatternFill(start_color="F8696B", end_color="F8696B", fill_type="solid")
 
 
 @StaticMethod.trace()
@@ -197,6 +215,11 @@ def write_data_sheet(
         set_data_value(sheet, row_number, header_index, "P/B", snapshot.price_to_book)
         set_data_value(sheet, row_number, header_index, "ROE", snapshot.roe)
         set_data_value(sheet, row_number, header_index, "BETA", snapshot.beta)
+        set_data_value(sheet, row_number, header_index, "ALTMAN Z-SCORE", snapshot.altman_z_score)
+        set_data_value(sheet, row_number, header_index, "ANNUAL RETURN 1Y", snapshot.annual_return_1y)
+        set_data_value(sheet, row_number, header_index, "ANNUAL RETURN 3Y", snapshot.annual_return_3y)
+        set_data_value(sheet, row_number, header_index, "ANNUAL RETURN 5Y", snapshot.annual_return_5y)
+        set_data_value(sheet, row_number, header_index, "ANNUAL RETURN 10Y", snapshot.annual_return_10y)
         set_data_value(sheet, row_number, header_index, "P/E TRAILING", snapshot.trailing_pe)
         set_data_value(sheet, row_number, header_index, "P/E FORWARD", snapshot.forward_pe)
         set_data_value(sheet, row_number, header_index, "DIVIDEND YIELD", snapshot.dividend_yield)
@@ -253,6 +276,29 @@ def write_data_sheet(
             sheet,
             row_number,
             header_index,
+            "STATUS BETA",
+            (
+                f"=IF({column_ref(header_index, 'BETA')}{row_number}=\"\",\"\","
+                f"IF({column_ref(header_index, 'BETA')}{row_number}<0.8,\"DEFENSIVA\","
+                f"IF({column_ref(header_index, 'BETA')}{row_number}<=1.2,\"NEUTRA\",\"AGRESIVA\")))"
+            ),
+        )
+        set_formula(
+            sheet,
+            row_number,
+            header_index,
+            "STATUS HISTORIAL",
+            (
+                f"=IF({column_ref(header_index, 'ANNUAL RETURN 10Y')}{row_number}<>\"\",\"COBERTURA 10Y\","
+                f"IF({column_ref(header_index, 'ANNUAL RETURN 5Y')}{row_number}<>\"\",\"COBERTURA 5Y\","
+                f"IF({column_ref(header_index, 'ANNUAL RETURN 3Y')}{row_number}<>\"\",\"COBERTURA 3Y\","
+                f"IF({column_ref(header_index, 'ANNUAL RETURN 1Y')}{row_number}<>\"\",\"COBERTURA 1Y\",\"SIN HISTORIAL\"))))"
+            ),
+        )
+        set_formula(
+            sheet,
+            row_number,
+            header_index,
             "SHARPE RATIO",
             (
                 f"=IFERROR(IF(OR({column_ref(header_index, 'ANNUALIZED RETURN')}{row_number}=\"\","
@@ -284,6 +330,28 @@ def write_data_sheet(
                 f"=IFERROR(IF(OR({column_ref(header_index, 'ANNUALIZED RETURN')}{row_number}=\"\","
                 f"{column_ref(header_index, 'CAPM')}{row_number}=\"\"),\"\","
                 f"{column_ref(header_index, 'ANNUALIZED RETURN')}{row_number}-{column_ref(header_index, 'CAPM')}{row_number}),\"\")"
+            ),
+        )
+        set_formula(
+            sheet,
+            row_number,
+            header_index,
+            "STATUS ALPHA",
+            (
+                f"=IF({column_ref(header_index, 'ALPHA')}{row_number}=\"\",\"\","
+                f"IF({column_ref(header_index, 'ALPHA')}{row_number}>0,\"ALFA POSITIVA\","
+                f"IF({column_ref(header_index, 'ALPHA')}{row_number}<0,\"ALFA NEGATIVA\",\"ALFA NEUTRA\")))"
+            ),
+        )
+        set_formula(
+            sheet,
+            row_number,
+            header_index,
+            "STATUS ALTMAN Z",
+            (
+                f"=IF({column_ref(header_index, 'ALTMAN Z-SCORE')}{row_number}=\"\",\"\","
+                f"IF({column_ref(header_index, 'ALTMAN Z-SCORE')}{row_number}<1.8,\"RIESGO ALTO\","
+                f"IF({column_ref(header_index, 'ALTMAN Z-SCORE')}{row_number}<3,\"ZONA GRIS\",\"RIESGO BAJO\")))"
             ),
         )
 
@@ -572,6 +640,105 @@ def apply_data_sheet_formats(sheet: Worksheet, header_index: dict[str, int], dat
 
     for header in DATETIME_COLUMNS:
         apply_number_format(sheet, header_index, header, data_start_row, data_end_row, DATETIME_FORMAT)
+
+    apply_difference_heatmap(sheet, header_index, "DIFERENCIA P/E PJ", data_start_row, data_end_row)
+    apply_difference_heatmap(sheet, header_index, "DIFERENCIA P/S PJ", data_start_row, data_end_row)
+    apply_return_heatmap(sheet, header_index, "ANNUALIZED RETURN", data_start_row, data_end_row)
+    apply_return_heatmap(sheet, header_index, "ANNUAL RETURN 1Y", data_start_row, data_end_row)
+    apply_return_heatmap(sheet, header_index, "ANNUAL RETURN 3Y", data_start_row, data_end_row)
+    apply_return_heatmap(sheet, header_index, "ANNUAL RETURN 5Y", data_start_row, data_end_row)
+    apply_return_heatmap(sheet, header_index, "ANNUAL RETURN 10Y", data_start_row, data_end_row)
+    apply_status_historial_colors(sheet, header_index, "STATUS HISTORIAL", data_start_row, data_end_row)
+
+
+@StaticMethod.trace()
+def apply_difference_heatmap(
+    sheet: Worksheet,
+    header_index: dict[str, int],
+    header_name: str,
+    data_start_row: int,
+    data_end_row: int,
+) -> None:
+    column = header_index.get(header_name)
+    if column is None or data_end_row < data_start_row:
+        return
+
+    column_letter = get_column_letter(column)
+    target_range = f"{column_letter}{data_start_row}:{column_letter}{data_end_row}"
+
+    # Heatmap centered at 0: negatives red, near-zero yellow, positives green.
+    color_rule = ColorScaleRule(
+        start_type="min",
+        start_color="F8696B",
+        mid_type="num",
+        mid_value=0,
+        mid_color="FFEB84",
+        end_type="max",
+        end_color="63BE7B",
+    )
+    sheet.conditional_formatting.add(target_range, color_rule)
+
+
+@StaticMethod.trace()
+def apply_return_heatmap(
+    sheet: Worksheet,
+    header_index: dict[str, int],
+    header_name: str,
+    data_start_row: int,
+    data_end_row: int,
+) -> None:
+    column = header_index.get(header_name)
+    if column is None or data_end_row < data_start_row:
+        return
+
+    column_letter = get_column_letter(column)
+    target_range = f"{column_letter}{data_start_row}:{column_letter}{data_end_row}"
+
+    # Annual returns heatmap centered at 0: negative red, near-zero yellow, positive green.
+    color_rule = ColorScaleRule(
+        start_type="min",
+        start_color="F8696B",
+        mid_type="num",
+        mid_value=0,
+        mid_color="FFEB84",
+        end_type="max",
+        end_color="63BE7B",
+    )
+    sheet.conditional_formatting.add(target_range, color_rule)
+
+
+@StaticMethod.trace()
+def apply_status_historial_colors(
+    sheet: Worksheet,
+    header_index: dict[str, int],
+    header_name: str,
+    data_start_row: int,
+    data_end_row: int,
+) -> None:
+    column = header_index.get(header_name)
+    if column is None or data_end_row < data_start_row:
+        return
+
+    column_letter = get_column_letter(column)
+    target_range = f"{column_letter}{data_start_row}:{column_letter}{data_end_row}"
+    first_cell = f"{column_letter}{data_start_row}"
+
+    sheet.conditional_formatting.add(
+        target_range,
+        FormulaRule(formula=[f'{first_cell}="COBERTURA 10Y"'], fill=STATUS_GOOD_FILL),
+    )
+    sheet.conditional_formatting.add(
+        target_range,
+        FormulaRule(formula=[f'OR({first_cell}="COBERTURA 5Y",{first_cell}="COBERTURA 3Y")'], fill=STATUS_MEDIUM_FILL),
+    )
+    sheet.conditional_formatting.add(
+        target_range,
+        FormulaRule(formula=[f'{first_cell}="COBERTURA 1Y"'], fill=STATUS_LOW_FILL),
+    )
+    sheet.conditional_formatting.add(
+        target_range,
+        FormulaRule(formula=[f'{first_cell}="SIN HISTORIAL"'], fill=STATUS_BAD_FILL),
+    )
 
 
 @StaticMethod.trace()

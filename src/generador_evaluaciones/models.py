@@ -27,6 +27,11 @@ class StockSnapshot:
     price_to_book: float | None = None
     roe: float | None = None
     beta: float | None = None
+    altman_z_score: float | None = None
+    annual_return_1y: float | None = None
+    annual_return_3y: float | None = None
+    annual_return_5y: float | None = None
+    annual_return_10y: float | None = None
     price_to_sales: float | None = None
     ev_to_ebitda: float | None = None
     trailing_pe: float | None = None
